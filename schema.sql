@@ -10,7 +10,7 @@ CREATE TABLE users (
     user_id SERIAL PRIMARY KEY, --ngebuat id otomatis kalo ada user baru
     username VARCHAR(50) NOT NULL UNIQUE, --wajib diisi, gaboleh sama
     email VARCHAR(100) NOT NULL UNIQUE,
-    password VARCHAR(10) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
     first_name VARCHAR(50) NOT NULL,
     last_name VARCHAR(50) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP --catet waktu daftar user
@@ -51,7 +51,7 @@ CREATE TABLE order_items (
     order_id INT NOT NULL,
     product_id INT NOT NULL,
     quantity INT NOT NULL CHECK (quantity > 0),
-    unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0),
+    unit_price INT NOT NULL CHECK (unit_price >= 0),
     FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE RESTRICT
 );

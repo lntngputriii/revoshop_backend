@@ -1,7 +1,7 @@
-INSERT INTO users (username, email, password, first_name, last_name) VALUES
-('polcasan', 'polca.san@gmail.com', 'polca123', 'Polcasan', 'Whale'),
-('benimaru', 'beni.maru@gmail.com', 'beni123', 'Benimaru', 'Red'),
-('veldora', 'veldora@gmail.com', 'veldora123', 'Veldora', 'Dragon');
+INSERT INTO users (username, email, password_hash, first_name, last_name) VALUES
+('polcasan', 'polca.san@gmail.com', '$2a$12$CcU5m6mR48th24GygG93qeP9rW9jyY.0d4aO3H3cRUchsYLK4XL1u', 'Polcasan', 'Whale'),
+('benimaru', 'beni.maru@gmail.com', '$2a$12$1ICVKwKQm72E.SC9jtMR2ug3QSGVBjJY66iR9pSFTpVB6qt8dMsu6', 'Benimaru', 'Red'),
+('veldora', 'veldora@gmail.com', '$2a$12$fSk8I4HaHp4T2ta6oKyie.f2ZLYNveb5tFmxQEavmAKJ4ZSK/DsWK', 'Veldora', 'Dragon');
 
 INSERT INTO categories (category_name, description) VALUES
 ('Bedroom', 'All things related to bedroom furniture and decor'),

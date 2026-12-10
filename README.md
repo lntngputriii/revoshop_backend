@@ -31,7 +31,7 @@ Repositori ini dibuat oleh siswa software engineering untuk menyelesaikan tugas 
 - `queries.sql` — Berisi kumpulan query SQL untuk pengujian data (filter, sorting, dan limit).
 
 ### Skema Basis Data (`revoshop_db`)
-1. **`users`** — Menyimpan data akun user/pengguna dengan kolom `password` (`VARCHAR(10)`).
+1. **`users`** — Menyimpan data akun user/pengguna dengan kolom `password_hash` (`VARCHAR(225)`).
 2. **`categories`** — Daftar kategori produk.
 3. **`products`** — Katalog produk lengkap dengan harga dalam format Rupiah (Integer) dan stok di gudang.
 4. **`orders`** — berisi informasi transaksi pesanan user/pengguna beserta total harga.
@@ -48,7 +48,7 @@ Berikut langkah-langkah untuk menjalankan proyek ini di komputer:
 
 1. **Clone repositori ini ke komputer :**
    ```bash
-   git clone (https://github.com/lntngputriii/revoshop_backend.git)
+   git clone https://github.com/lntngputriii/revoshop_backend.git
    cd revoshop-backend
    ```
 
@@ -77,15 +77,15 @@ SELECT product_name, price, stock_quantity
 FROM products 
 WHERE price < 110000 
 ORDER BY price DESC 
-LIMIT 2;
+LIMIT 3;
 ```
 
 ---
 
 ## Screenshots
 - **ERD Diagram:**
-![alt text](erd-diagram.png.png)
+![alt text](erd-diagram.png)
 
 - **Query Output:**
-  ![alt text](query-output.png.png)
+  ![alt text](query-output.png)
 ---
