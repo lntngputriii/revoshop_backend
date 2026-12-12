@@ -1,3 +1,27 @@
-﻿.env
+﻿
+# Environment variables
+.env
+
+# Virtual environment
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# IDE
 .vscode/
+
+# Logs
 *.log
+
+# Test cache
+.pytest_cache/
+
+# Postman local workspace metadata
+.postman/
+
+# Postman local workspace data
+/postman/collections/
+/postman/globals/
