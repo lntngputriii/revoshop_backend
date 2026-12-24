@@ -25,3 +25,10 @@ __pycache__/
 # Postman local workspace data
 /postman/collections/
 /postman/globals/
+
+# Coverage reports
+.coverage
+htmlcov/
+
+# Locust reports
+locust_report.html

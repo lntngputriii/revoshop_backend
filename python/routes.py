@@ -2,7 +2,7 @@
 from flask import Blueprint, jsonify, request
 from werkzeug.security import generate_password_hash
 
-from models import User, db
+from python.models import User, db
 
 
 routes = Blueprint("routes", __name__)

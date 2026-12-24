@@ -3,9 +3,9 @@ from flask import Flask, jsonify
 from flask_migrate import Migrate
 from sqlalchemy import text
 
-from config import Config
-from models import db
-from routes import routes
+from python.config import Config
+from python.models import db
+from python.routes import routes
 
 
 app = Flask(__name__)
