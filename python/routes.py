@@ -2,36 +2,29 @@
 from flask import Blueprint, jsonify, request
 from werkzeug.security import generate_password_hash
 
-from python.models import User, db
+from python.models import User, Product, db
 
 
 routes = Blueprint("routes", __name__)
 
 
-# Hardcoded product data
-products = [
-    {"id": 1, "name": "Laptop", "price": 7500000},
-    {"id": 2, "name": "Keyboard", "price": 350000},
-    {"id": 3, "name": "Mouse", "price": 150000}
-]
-
-
 @routes.get("/products")
 def get_products():
-    return jsonify(products), 200
+    products = Product.query.all()
+
+    return jsonify([
+        product.to_dict() for product in products
+    ]), 200
 
 
 @routes.get("/products/<int:product_id>")
 def get_product_by_id(product_id):
-    product = next(
-        (p for p in products if p["id"] == product_id),
-        None
-    )
+    product = db.session.get(Product, product_id)
 
     if product is None:
         return jsonify({"error": "Product not found"}), 404
 
-    return jsonify(product), 200
+    return jsonify(product.to_dict()), 200
 
 
 @routes.post("/register")
