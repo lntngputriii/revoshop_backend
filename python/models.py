@@ -68,12 +68,17 @@ class Category(db.Model):
 
     products = db.relationship("Product", backref="category", passive_deletes=True)
 
-    def to_dict(self):
-        return {
+    def to_dict(self, include_products=False):
+        category_data = {
             "category_id": self.category_id,
             "category_name": self.category_name,
             "description": self.description,
         }
+
+        if include_products:
+            category_data["products"] = [product.to_dict() for product in self.products]
+
+        return category_data
 
 
 class Product(db.Model):

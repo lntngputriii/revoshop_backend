@@ -17,6 +17,66 @@ def get_products():
         product.to_dict() for product in products
     ]), 200
 
+@routes.get("/categories")
+def get_categories():
+    categories = Category.query.all()
+
+    return jsonify([
+        category.to_dict() for category in categories
+    ]), 200
+
+@routes.get("/categories/<int:category_id>")
+def get_category_by_id(category_id):
+    category = db.session.get(Category, category_id)
+
+    if category is None:
+        return jsonify({"error": "Category not found"}), 404
+
+    return jsonify(category.to_dict(include_products=True)), 200
+
+
+@routes.post("/categories")
+def create_category():
+    data = request.get_json()
+
+    if not data:
+        return jsonify({
+            "error": "Request body must contain JSON data"
+        }), 400
+
+    category_name = data.get("category_name")
+    description = data.get("description")
+
+    if not isinstance(category_name, str) or not category_name.strip():
+        return jsonify({
+            "error": "category_name is required and must not be empty"
+        }), 400
+
+    if description is not None and not isinstance(description, str):
+        return jsonify({
+            "error": "description must be a string or null"
+        }), 400
+
+    new_category = Category(
+        category_name=category_name.strip(),
+        description=description
+    )
+
+    db.session.add(new_category)
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Category name already exists"
+        }), 409
+
+    return jsonify({
+        "message": "Category created successfully",
+        "category": new_category.to_dict()
+    }), 201
+
 
 @routes.get("/products/<int:product_id>")
 def get_product_by_id(product_id):
