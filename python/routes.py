@@ -1,4 +1,5 @@
 
+from sqlalchemy.exc import IntegrityError
 from flask import Blueprint, jsonify, request
 from werkzeug.security import generate_password_hash
 
@@ -83,6 +84,104 @@ def create_product():
         "message": "Product created successfully",
         "product": new_product.to_dict()
     }), 201
+
+
+@routes.put("/products/<int:product_id>")
+def update_product(product_id):
+    product = db.session.get(Product, product_id)
+
+    if product is None:
+        return jsonify({"error": "Product not found"}), 404
+
+    data = request.get_json()
+
+    if not data:
+        return jsonify({"error": "Request body must contain JSON data"}), 400
+
+    allowed_fields = [
+        "category_id",
+        "product_name",
+        "description",
+        "price",
+        "stock_quantity"
+    ]
+
+    invalid_fields = [
+        field for field in data
+        if field not in allowed_fields
+    ]
+
+    if invalid_fields:
+        return jsonify({
+            "error": "Invalid fields",
+            "fields": invalid_fields
+        }), 400
+
+    if "category_id" in data:
+        if not isinstance(data["category_id"], int) or isinstance(data["category_id"], bool):
+            return jsonify({"error": "category_id must be an integer"}), 400
+
+        category = db.session.get(Category, data["category_id"])
+
+        if category is None:
+            return jsonify({"error": "Category not found"}), 404
+
+    if "product_name" in data:
+        if not isinstance(data["product_name"], str) or not data["product_name"].strip():
+            return jsonify({"error": "product_name must not be empty"}), 400
+
+        product.product_name = data["product_name"].strip()
+
+    if "description" in data:
+        if data["description"] is not None and not isinstance(data["description"], str):
+            return jsonify({"error": "description must be a string or null"}), 400
+
+        product.description = data["description"]
+
+    if "price" in data:
+        if not isinstance(data["price"], int) or isinstance(data["price"], bool) or data["price"] < 0:
+            return jsonify({"error": "price must be a non-negative integer"}), 400
+
+        product.price = data["price"]
+
+    if "stock_quantity" in data:
+        if not isinstance(data["stock_quantity"], int) or isinstance(data["stock_quantity"], bool) or data["stock_quantity"] < 0:
+            return jsonify({"error": "stock_quantity must be a non-negative integer"}), 400
+
+        product.stock_quantity = data["stock_quantity"]
+
+    if "category_id" in data:
+        product.category_id = data["category_id"]
+
+    db.session.commit()
+
+    return jsonify({
+        "message": "Product updated successfully",
+        "product": product.to_dict()
+    }), 200
+
+@routes.delete("/products/<int:product_id>")
+def delete_product(product_id):
+    product = db.session.get(Product, product_id)
+
+    if product is None:
+        return jsonify({"error": "Product not found"}), 404
+
+    try:
+        db.session.delete(product)
+        db.session.commit()
+
+    except IntegrityError:
+        db.session.rollback()
+
+        return jsonify({
+            "error": "Cannot delete product because it is used in an order"
+        }), 409
+
+    return jsonify({
+        "message": "Product deleted successfully"
+    }), 200
+
 
 @routes.post("/register")
 def register_user():
