@@ -78,6 +78,67 @@ def create_category():
     }), 201
 
 
+@routes.put("/categories/<int:category_id>")
+def update_category(category_id):
+    category = db.session.get(Category, category_id)
+
+    if category is None:
+        return jsonify({
+            "error": "Category not found"
+        }), 404
+
+    data = request.get_json()
+
+    if not data:
+        return jsonify({
+            "error": "Request body must contain JSON data"
+        }), 400
+
+    allowed_fields = ["category_name", "description"]
+
+    invalid_fields = [
+        field for field in data
+        if field not in allowed_fields
+    ]
+
+    if invalid_fields:
+        return jsonify({
+            "error": "Invalid fields",
+            "fields": invalid_fields
+        }), 400
+
+    if "category_name" in data:
+        if not isinstance(data["category_name"], str) or not data["category_name"].strip():
+            return jsonify({
+                "error": "category_name must not be empty"
+            }), 400
+
+    if "description" in data:
+        if data["description"] is not None and not isinstance(data["description"], str):
+            return jsonify({
+                "error": "description must be a string or null"
+            }), 400
+
+    if "category_name" in data:
+        category.category_name = data["category_name"].strip()
+
+    if "description" in data:
+        category.description = data["description"]
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Category name already exists"
+        }), 409
+
+    return jsonify({
+        "message": "Category updated successfully",
+        "category": category.to_dict()
+    }), 200
+
+
 @routes.get("/products/<int:product_id>")
 def get_product_by_id(product_id):
     product = db.session.get(Product, product_id)
