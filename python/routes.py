@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from flask import Blueprint, jsonify, request
 from werkzeug.security import generate_password_hash
 
-from python.models import User, Product, Category, db
+from python.models import User, Product, Category, Order, OrderItem, db
 
 
 routes = Blueprint("routes", __name__)
@@ -379,3 +379,359 @@ def get_user_by_id(user_id):
         return jsonify({"error": "User not found"}), 404
 
     return jsonify(user.to_dict()), 200
+
+
+@routes.post("/orders")
+def create_order():
+    data = request.get_json()
+
+    # Check whether request contains JSON data
+    if not data:
+        return jsonify({
+            "error": "Request body must contain JSON data"
+        }), 400
+
+    # Check required fields
+    user_id = data.get("user_id")
+    items = data.get("items")
+
+    if user_id is None or items is None:
+        return jsonify({
+            "error": "user_id and items are required"
+        }), 400
+
+    # Validate user_id
+    if not isinstance(user_id, int) or isinstance(user_id, bool):
+        return jsonify({
+            "error": "user_id must be an integer"
+        }), 400
+
+    # Check whether user exists
+    user = db.session.get(User, user_id)
+
+    if user is None:
+        return jsonify({
+            "error": "User not found"
+        }), 404
+
+    # Validate items
+    if not isinstance(items, list) or len(items) == 0:
+        return jsonify({
+            "error": "items must be a non-empty list"
+        }), 400
+
+    # Prepare order items and calculate total amount
+    order_items_data = []
+    total_amount = 0
+
+    for item in items:
+
+        # Check whether each item is a dictionary
+        if not isinstance(item, dict):
+            return jsonify({
+                "error": "Each item must be an object"
+            }), 400
+
+        product_id = item.get("product_id")
+        quantity = item.get("quantity")
+
+        # Validate required item fields
+        if product_id is None or quantity is None:
+            return jsonify({
+                "error": "product_id and quantity are required for each item"
+            }), 400
+
+        # Validate product_id
+        if not isinstance(product_id, int) or isinstance(product_id, bool):
+            return jsonify({
+                "error": "product_id must be an integer"
+            }), 400
+
+        # Validate quantity
+        if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity <= 0:
+            return jsonify({
+                "error": "quantity must be a positive integer"
+            }), 400
+
+        # Check whether product exists
+        product = db.session.get(Product, product_id)
+
+        if product is None:
+            return jsonify({
+                "error": f"Product with ID {product_id} not found"
+            }), 404
+
+        # Check available stock
+        if product.stock_quantity < quantity:
+            return jsonify({
+                "error": f"Insufficient stock for product {product.product_name}"
+            }), 400
+
+        # Calculate subtotal using database price
+        subtotal = product.price * quantity
+        total_amount += subtotal
+
+        order_items_data.append({
+            "product": product,
+            "quantity": quantity,
+            "unit_price": product.price
+        })
+    # Create a new order
+    new_order = Order(
+        user_id=user_id,
+        total_amount=total_amount,
+        order_status="pending"
+    )
+
+    db.session.add(new_order)
+    db.session.flush()
+
+    # Create order items
+    for item_data in order_items_data:
+        new_order_item = OrderItem(
+            order_id=new_order.order_id,
+            product_id=item_data["product"].product_id,
+            quantity=item_data["quantity"],
+            unit_price=item_data["unit_price"]
+        )
+
+        db.session.add(new_order_item)
+
+        # Reduce product stock
+        item_data["product"].stock_quantity -= item_data["quantity"]
+
+    # Save all changes to database
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Failed to create order"
+        }), 400
+
+    return jsonify({
+        "message": "Order created successfully",
+        "order": {
+            "order_id": new_order.order_id,
+            "user_id": new_order.user_id,
+            "total_amount": new_order.total_amount,
+            "order_status": new_order.order_status,
+            "items": [
+                {
+                    "product_id": item_data["product"].product_id,
+                    "product_name": item_data["product"].product_name,
+                    "quantity": item_data["quantity"],
+                    "unit_price": item_data["unit_price"],
+                    "subtotal": item_data["unit_price"] * item_data["quantity"]
+                }
+                for item_data in order_items_data
+            ]
+        }
+    }), 201
+
+@routes.get("/orders")
+def get_orders():
+    orders = Order.query.all()
+
+    return jsonify([
+        order.to_dict() for order in orders
+    ]), 200
+
+@routes.get("/orders/<int:order_id>")
+def get_order_by_id(order_id):
+    order = db.session.get(Order, order_id)
+
+    if order is None:
+        return jsonify({
+            "error": "Order not found"
+        }), 404
+
+    return jsonify({
+        "order_id": order.order_id,
+        "user_id": order.user_id,
+        "total_amount": order.total_amount,
+        "order_status": order.order_status,
+        "created_at": order.created_at.isoformat() if order.created_at else None,
+        "items": [
+            {
+                "product_id": item.product_id,
+                "product_name": item.product.product_name,
+                "quantity": item.quantity,
+                "unit_price": item.unit_price,
+                "subtotal": item.quantity * item.unit_price
+            }
+            for item in order.items
+        ]
+    }), 200
+
+
+@routes.put("/orders/<int:order_id>")
+def update_order(order_id):
+    order = db.session.get(Order, order_id)
+
+    if order is None:
+        return jsonify({
+            "error": "Order not found"
+        }), 404
+
+    data = request.get_json()
+
+    if not data:
+        return jsonify({
+            "error": "Request body must contain JSON data"
+        }), 400
+
+    if "items" not in data:
+        return jsonify({
+            "error": "items is required"
+        }), 400
+
+    items = data["items"]
+
+    if not isinstance(items, list) or len(items) == 0:
+        return jsonify({
+            "error": "items must be a non-empty list"
+        }), 400
+
+    total_amount = 0
+    updated_items = []
+
+    product_ids = []
+
+    for item in items:
+        if isinstance(item, dict):
+            product_id = item.get("product_id")
+
+            if product_id in product_ids:
+                return jsonify({
+                    "error": "Duplicate product_id is not allowed"
+                }), 400
+
+            product_ids.append(product_id)
+
+    # Validate new order items
+    for item in items:
+
+        if not isinstance(item, dict):
+            return jsonify({
+                "error": "Each item must be an object"
+            }), 400
+
+        product_id = item.get("product_id")
+        quantity = item.get("quantity")
+
+        if product_id is None or quantity is None:
+            return jsonify({
+                "error": "product_id and quantity are required"
+            }), 400
+
+        if not isinstance(product_id, int) or isinstance(product_id, bool):
+            return jsonify({
+                "error": "product_id must be an integer"
+            }), 400
+
+        if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity <= 0:
+            return jsonify({
+                "error": "quantity must be a positive integer"
+            }), 400
+
+        product = db.session.get(Product, product_id)
+
+        if product is None:
+            return jsonify({
+                "error": f"Product with ID {product_id} not found"
+            }), 404
+
+        subtotal = product.price * quantity
+        total_amount += subtotal
+
+        updated_items.append({
+            "product": product,
+            "quantity": quantity,
+            "unit_price": product.price
+        })
+
+    # Restore stock from previous order items
+    for old_item in order.items:
+        old_item.product.stock_quantity += old_item.quantity
+
+    # Check available stock for new items
+    for item_data in updated_items:
+        if item_data["product"].stock_quantity < item_data["quantity"]:
+            db.session.rollback()
+            return jsonify({
+                "error": f"Insufficient stock for product {item_data['product'].product_name}"
+            }), 400
+
+    # Replace old order items with new items
+    order.items.clear()
+
+    for item_data in updated_items:
+        new_order_item = OrderItem(
+            product_id=item_data["product"].product_id,
+            quantity=item_data["quantity"],
+            unit_price=item_data["unit_price"]
+        )
+
+        order.items.append(new_order_item)
+
+        # Reduce product stock
+        item_data["product"].stock_quantity -= item_data["quantity"]
+
+    # Update total amount
+    order.total_amount = total_amount
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Failed to update order"
+        }), 400
+
+    return jsonify({
+        "message": "Order updated successfully",
+        "order": {
+            "order_id": order.order_id,
+            "user_id": order.user_id,
+            "total_amount": order.total_amount,
+            "order_status": order.order_status,
+            "items": [
+                {
+                    "product_id": item.product_id,
+                    "product_name": item.product.product_name,
+                    "quantity": item.quantity,
+                    "unit_price": item.unit_price,
+                    "subtotal": item.quantity * item.unit_price
+                }
+                for item in order.items
+            ]
+        }
+    }), 200
+
+@routes.delete("/orders/<int:order_id>")
+def delete_order(order_id):
+    order = db.session.get(Order, order_id)
+
+    if order is None:
+        return jsonify({
+            "error": "Order not found"
+        }), 404
+
+    # Restore product stock
+    for item in order.items:
+        item.product.stock_quantity += item.quantity
+
+    try:
+        db.session.delete(order)
+        db.session.commit()
+
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Failed to delete order"
+        }), 400
+
+    return jsonify({
+        "message": "Order deleted successfully"
+    }), 200
