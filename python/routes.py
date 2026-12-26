@@ -1,7 +1,7 @@
 
 from sqlalchemy.exc import IntegrityError
 from flask import Blueprint, jsonify, request
-from werkzeug.security import generate_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 
 from python.models import User, Product, Category, Order, OrderItem, db
 
@@ -327,7 +327,7 @@ def delete_product(product_id):
     }), 200
 
 
-@routes.post("/register")
+@routes.post("/users")
 def register_user():
     data = request.get_json()
 
@@ -361,15 +361,51 @@ def register_user():
         last_name=data["last_name"]
     )
 
-    db.session.add(new_user)
-    db.session.commit()
-    db.session.refresh(new_user)
+    try:
+        db.session.add(new_user)
+        db.session.commit()
+        db.session.refresh(new_user)
 
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Username or email already exists"
+        }), 409
+    
     return jsonify({
         "message": "User registered successfully",
         "user": new_user.to_dict()
     }), 201
 
+# POST /auth/login
+@routes.post("/auth/login")
+def login_user():
+    data = request.get_json()
+
+    if not data:
+        return jsonify({
+            "error": "Request body must contain JSON data"
+        }), 400
+
+    username = data.get("username")
+    password = data.get("password")
+
+    if not username or not password:
+        return jsonify({
+            "error": "Username and password are required"
+        }), 400
+
+    user = User.query.filter_by(username=username).first()
+
+    if not user or not check_password_hash(user.password_hash, password):
+        return jsonify({
+            "error": "Invalid username or password"
+        }), 401
+
+    return jsonify({
+        "message": "Login successful",
+        "user": user.to_dict()
+    }), 200
 
 @routes.get("/users/<int:user_id>")
 def get_user_by_id(user_id):
