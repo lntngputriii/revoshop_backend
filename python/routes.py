@@ -138,6 +138,29 @@ def update_category(category_id):
         "category": category.to_dict()
     }), 200
 
+@routes.delete("/categories/<int:category_id>")
+def delete_category(category_id):
+    category = db.session.get(Category, category_id)
+
+    if category is None:
+        return jsonify({
+            "error": "Category not found"
+        }), 404
+
+    try:
+        db.session.delete(category)
+        db.session.commit()
+
+    except IntegrityError:
+        db.session.rollback()
+
+        return jsonify({
+            "error": "Cannot delete category because it is used by products"
+        }), 409
+
+    return jsonify({
+        "message": "Category deleted successfully"
+    }), 200
 
 @routes.get("/products/<int:product_id>")
 def get_product_by_id(product_id):
